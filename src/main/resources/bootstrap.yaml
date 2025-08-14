@@ -1,0 +1,8 @@
+embedded:
+  postgresql:
+    user: postgres
+    reuseContainer: true
+
+spring:
+  application:
+    name: pgfe

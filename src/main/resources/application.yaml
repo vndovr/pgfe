@@ -1,0 +1,51 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: pgfe
+
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: password
+
+logging:
+  level:
+    eu.ibagroup.radchuk: DEBUG
+    org.springframework: INFO
+    org.zalando.logbook: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-test.yaml
+
+  datasource:
+    url: jdbc:postgresql://${embedded.postgresql.host}:${embedded.postgresql.port}/postgres
+    username: ${embedded.postgresql.user}
+    password: ${embedded.postgresql.password}
+    driver-class-name: org.postgresql.Driver
+
+embedded:
+  containers:
+    enabled: true
+  postgresql:
+    enabled: true

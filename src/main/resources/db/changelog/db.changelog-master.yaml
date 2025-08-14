@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: radchuk@hotmail.com
+      changes:
+        - sql:
+            sql: |
+              create table shedlock (
+                name varchar not null,
+                lock_until timestamp,
+                locked_at timestamp,
+                locked_by varchar,
+                constraint shedlock_pk primary key (name)
+              );
+  - changeSet:
+      id: 2
+      author: radchuk@hotmail.com
+      changes:
+        - sql:
+            sql: |
+              create schema pgfe;
