@@ -1,95 +1,75 @@
-# pgfe - PostgreSQL Front-End Events for Spring Boot (Example Project)
+# pgfe: PostgreSQL events for Spring Boot
 
-`pgfe` is an educational example project demonstrating how to build an event-driven, transactional outbox pattern with PostgreSQL and Spring Boot. It provides a simple, annotation-based way to listen for database events and process them in your application. This project is intended for learning purposes and is **not a production-ready starter**.
+A small event bus for Spring Boot built on PostgreSQL `LISTEN` / `NOTIFY`. One bean publishes a text message to a
+channel, and every method annotated with `@PgfeListener` for that channel receives it. No separate message broker is
+needed.
 
-## Features Demonstrated
+**This is a learning example, not a production-ready starter.**
 
-- **Transactional Outbox Pattern**: Ensures that events are published reliably only after the business transaction is successfully committed.
-- **Annotation-Driven**: Shows how to use a custom `@PgfeListener` annotation to subscribe to PostgreSQL notification channels.
-- **Spring Boot Integration**: Provides an example of auto-configuration for easy setup.
-- **Event Bus**: An in-memory event bus (`PgfeEventBus`) is included to decouple event producers and consumers within the application.
+## How it works
 
-## How It Works
+1. `@EnablePgfe` registers the event bus and the listener processor.
+2. At startup, the processor finds the methods annotated with `@PgfeListener`, opens one database connection and runs
+   `LISTEN` for each of their channels.
+3. `PgfeEventBus.publish(channel, message)` runs `NOTIFY`.
+4. PostgreSQL delivers the message to every connected instance of the application, and each matching method is called in
+   a thread pool.
 
-The transactional outbox pattern is a way to publish events reliably. Instead of publishing an event directly from your business logic, you insert the event into a database table (the "outbox") as part of the same transaction. After the transaction is committed, a separate process picks up the new events from the outbox and publishes them to a message broker or event bus.
+```java
+@Component
+public class MyEventListener {
 
-This `pgfe` example automates this process:
-
-1.  The application saves an event to an `outbox` table within a transaction.
-2.  A database trigger on the `outbox` table sends a `NOTIFY` command on a specific channel.
-3.  The `pgfe` components listen for these notifications.
-4.  When a notification is received, `pgfe` reads the corresponding event from the `outbox` table.
-5.  The event is then passed to the appropriate `@PgfeListener` method for processing.
-
-## Running the Example
-
-### Prerequisites
-
-- Java 17
-- Maven 3.x
-- PostgreSQL
-
-### Building the Project
-
-```bash
-mvn clean install
+    @PgfeListener(channel = "my_channel")
+    public void handle(String message) {
+        // process the message
+    }
+}
 ```
 
-### Exploring the Code
+```java
+pgfeEventBus.publish("my_channel", "Hello");
+```
 
-1.  **Enable `pgfe` in the main application class:**
+A listener method must take a single `String` parameter.
 
-    The `@EnablePgfe` annotation is a key part of the example, triggering the custom auto-configuration.
+## Run the example
 
-    ```java
-    import io.pgfe.EnablePgfe;
-    import org.springframework.boot.SpringApplication;
-    import org.springframework.boot.autoconfigure.SpringBootApplication;
+You need JDK 17 or newer, Maven and Docker (for PostgreSQL).
 
-    @SpringBootApplication
-    @EnablePgfe
-    public class MyApplication {
-        public static void main(String[] args) {
-            SpringApplication.run(MyApplication.class, args);
-        }
-    }
-    ```
+```sh
+docker compose -f developer-utils/docker-compose.yml up -d
+mvn clean package
+java -jar target/pgfe-1.0-SNAPSHOT.jar
+```
 
-2.  **Create a listener method:**
+The connection settings are in [application.yaml](src/main/resources/application.yaml) and match the Compose file.
 
-    A Spring bean with a method annotated with `@PgfeListener` is used to listen to a PostgreSQL notification channel.
+Then publish two test messages:
 
-    ```java
-    import io.pgfe.PgfeListener;
-    import org.springframework.stereotype.Component;
+```sh
+curl http://localhost:8080/ping/v1
+```
 
-    @Component
-    public class MyEventListener {
+The log shows `Got message: Hello, world1` and `Got message: Hello, world2`. You can also send a message from `psql`:
 
-        @PgfeListener(channel = "my_event_channel")
-        public void handleMyEvent(String payload) {
-            // Process the event payload
-            System.out.println("Received event: " + payload);
-        }
-    }
-    ```
+```sql
+NOTIFY topic1, 'from psql';
+```
 
-3.  **Configure your database:**
+Swagger UI: http://localhost:8080/swagger-ui/index.html
 
-    Make sure your `application.yaml` has the correct PostgreSQL connection details.
+## Limitations
 
-    ```yaml
-    spring:
-      datasource:
-        url: jdbc:postgresql://localhost:5432/mydatabase
-        username: user
-        password: password
-    ```
+- Messages are not stored. An instance that is not connected when a message is sent never receives it.
+- PostgreSQL limits a message to less than 8000 bytes by default.
+- The channel name goes into the SQL statement as is, so it must never come from user input.
+- `publish` closes its connection, so do not call it inside a transaction.
+  [`TransactionOutbox.afterCommit`](src/main/java/eu/ibagroup/radchuk/pgfe/service/TransactionOutbox.java) shows how to
+  run code after a commit. Despite its name, it does not store events in an outbox table.
 
-## API
+## Project structure
 
-The project includes a simple ping controller for health checks:
-
-- `GET /api/v1/ping`: Returns "pong"
-
-This can be used to verify that the application is running.
+| Path | Purpose |
+| --- | --- |
+| `io.pgfe` | The event bus, the annotations and the listener processor |
+| `eu.ibagroup.radchuk.pgfe` | The example application that uses them |

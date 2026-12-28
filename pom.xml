@@ -15,7 +15,7 @@
     <version>1.0-SNAPSHOT</version>
     <name>pgfe</name>
 
-    <description>Currency rates API</description>
+    <description>Event bus for Spring Boot on PostgreSQL LISTEN/NOTIFY, a learning example</description>
 
     <properties>
         <java.version>17</java.version>
