@@ -73,3 +73,7 @@ Swagger UI: http://localhost:8080/swagger-ui/index.html
 | --- | --- |
 | `io.pgfe` | The event bus, the annotations and the listener processor |
 | `eu.ibagroup.radchuk.pgfe` | The example application that uses them |
+
+## License
+
+[MIT](LICENSE)
